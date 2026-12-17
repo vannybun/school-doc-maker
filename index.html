@@ -37545,6 +37545,258 @@ A.FRAME_META=[{"id": "f01", "port": false, "corner": false, "ins": [0.0825, 0.17
 })(window.App);
 
 </script>
+<script>/* js/pack_g.js */
+/* pack_g.js — គណនីសាលា៖ សាលាថ្មីស្នើសុំគណនី គណនីមេអនុម័ត។
+   ទិន្នន័យកណ្ដាល (Firestore) រក្សាតែ៖ លេខគណនី ឈ្មោះសាលា ទូរស័ព្ទទំនាក់ទំនង ស្ថានភាព និងថ្ងៃខែ។
+   ទិន្នន័យសាលា (សិស្ស គម្រោង ព័ត៌មានសាលា…) នៅតែក្នុង browser របស់សាលានីមួយៗ។ */
+(function (A) {
+  'use strict';
+  const CFG = {
+    apiKey: 'AIzaSyDh9Dykb0c_gGwOuOS7vNlvJcE_STFG47w',
+    authDomain: 'beginner-studbeginner-studioio.firebaseapp.com',
+    projectId: 'beginner-studbeginner-studioio',
+    storageBucket: 'beginner-studbeginner-studioio.firebasestorage.app',
+    messagingSenderId: '456095926149',
+    appId: '1:456095926149:web:342c1bf1038362339a66ec',
+  };
+  const ADMIN_EMAIL = 'bunvanny01@gmail.com';
+  const COL = 'sdm_schools';
+  const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const LS = 'sdm_account';
+  const CONTACT = 'Telegram @bunvanny';
+
+  let fb = null;
+  async function cloud() {
+    if (fb) return fb;
+    const [app, auth, fs] = await Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-firestore.js')]);
+    const a = app.initializeApp(CFG, 'sdm');
+    const au = auth.getAuth(a);
+    try { await au.authStateReady(); } catch (e) { }
+    fb = { auth, au, fs, db: fs.getFirestore(a) };
+    return fb;
+  }
+  async function anon() { const c = await cloud(); if (!c.au.currentUser) await c.auth.signInAnonymously(c.au); return c; }
+
+  const load = () => { try { return JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { return null; } };
+  const save = (o) => { try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) { } };
+  const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newCode = () => { const r = new Uint32Array(8); crypto.getRandomValues(r); return 'SDM-' + Array.from(r, n => ALPH[n % ALPH.length]).join(''); };
+  const normCode = (s) => { let c = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.startsWith('SDM')) c = c.slice(3); return c.length === 8 ? 'SDM-' + c : ''; };
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (t) => { if (!t) return ''; const d = t.toDate ? t.toDate() : new Date(t); return d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
+
+  /* ---------- styles + overlay ---------- */
+  const css = `
+#sdmGate{position:fixed;inset:0;z-index:2147483000;background:linear-gradient(135deg,#1e1b4b,#4c1d95 55%,#7c3aed);display:flex;align-items:center;justify-content:center;padding:20px;font-family:"Kantumruy Pro","Battambang",sans-serif;overflow:auto}
+#sdmGate .gx{background:#fff;border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.35);width:100%;max-width:480px;padding:28px 28px 22px;color:#1f2937}
+#sdmGate .gx.wide{max-width:980px}
+#sdmGate h2{font-family:Moul,"Kantumruy Pro";font-weight:400;font-size:20px;margin:0 0 4px;color:#4c1d95;text-align:center}
+#sdmGate .sub{text-align:center;color:#64748b;font-size:13px;margin-bottom:18px}
+#sdmGate .lg{width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;font:700 22px Montserrat,sans-serif;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+#sdmGate label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+#sdmGate input{width:100%;box-sizing:border-box;border:1.5px solid #cbd5e1;border-radius:10px;padding:10px 12px;font:inherit;font-size:15px}
+#sdmGate input:focus{outline:none;border-color:#7c3aed}
+#sdmGate .code{font:700 26px Montserrat,monospace;letter-spacing:3px;text-align:center;background:#f5f3ff;border:2px dashed #7c3aed;border-radius:12px;padding:12px;margin:12px 0;color:#4c1d95;user-select:all}
+#sdmGate .bt{display:block;width:100%;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;margin-top:12px;background:#7c3aed;color:#fff}
+#sdmGate .bt.ghost{background:#f1f5f9;color:#334155}
+#sdmGate .bt:disabled{opacity:.6;cursor:wait}
+#sdmGate .tabs{display:flex;background:#f1f5f9;border-radius:12px;padding:4px;margin-bottom:6px}
+#sdmGate .tabs button{flex:1;border:0;background:transparent;padding:9px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer;color:#475569}
+#sdmGate .tabs button.on{background:#fff;color:#4c1d95;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+#sdmGate .msg{margin-top:12px;font-size:13px;padding:10px 12px;border-radius:10px;display:none}
+#sdmGate .msg.err{display:block;background:#fef2f2;color:#b91c1c}
+#sdmGate .msg.ok{display:block;background:#f0fdf4;color:#15803d}
+#sdmGate .msg.info{display:block;background:#eff6ff;color:#1d4ed8}
+#sdmGate .note{font-size:12px;color:#64748b;margin-top:14px;line-height:1.7;text-align:center}
+#sdmGate .lnk{background:none;border:0;color:#7c3aed;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;display:block;margin:12px auto 0}
+#sdmGate table{width:100%;border-collapse:collapse;font-size:13px}
+#sdmGate th,#sdmGate td{border-bottom:1px solid #e2e8f0;padding:8px 6px;text-align:left;vertical-align:middle}
+#sdmGate th{background:#f8fafc;font-weight:700;position:sticky;top:0}
+#sdmGate .pill{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:700}
+#sdmGate .p-pending{background:#fef3c7;color:#92400e}#sdmGate .p-approved{background:#dcfce7;color:#166534}#sdmGate .p-blocked{background:#fee2e2;color:#991b1b}
+#sdmGate .sm{border:0;border-radius:8px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;margin:2px}
+#sdmGate .stats{display:flex;gap:10px;margin:10px 0 14px;flex-wrap:wrap}
+#sdmGate .stats div{background:#f8fafc;border-radius:12px;padding:10px 14px;font-size:13px}
+#sdmGate .stats b{font-size:20px;display:block}
+.sdm-acct{position:fixed;left:12px;bottom:10px;z-index:50;font:12px "Kantumruy Pro",sans-serif;color:#94a3b8}`;
+
+  let root, box;
+  function overlay() {
+    if (!document.getElementById('sdmGateCss')) { const st = document.createElement('style'); st.id = 'sdmGateCss'; st.textContent = css; document.head.appendChild(st); }
+    root = document.getElementById('sdmGate');
+    if (!root) { root = document.createElement('div'); root.id = 'sdmGate'; document.body.appendChild(root); }
+    root.innerHTML = '<div class="gx"></div>'; box = root.firstChild; return box;
+  }
+  const unlock = () => { const r = document.getElementById('sdmGate'); if (r) r.remove(); badge(); };
+  const msg = (el, cls, t) => { el.className = 'msg ' + cls; el.textContent = t; };
+  const head = (t, s) => `<div class="lg">SD</div><h2>${t}</h2><div class="sub">${s}</div>`;
+  function badge() {
+    const a = load(); if (!a || a.status !== 'approved') return;
+    let b = document.querySelector('.sdm-acct'); if (!b) { b = document.createElement('div'); b.className = 'sdm-acct'; document.body.appendChild(b); }
+    b.textContent = 'គណនី៖ ' + a.code;
+  }
+  function errText(e) {
+    const m = String(e && (e.code || e.message) || e);
+    if (/offline|network|unavailable|Failed to fetch|import/i.test(m)) return 'មិនអាចភ្ជាប់អ៊ីនធឺណិតបាន។ សូមពិនិត្យអ៊ីនធឺណិត ហើយព្យាយាមម្ដងទៀត។';
+    if (/permission/i.test(m)) return 'មិនមានសិទ្ធិ (' + m + ')';
+    return 'មានបញ្ហា៖ ' + m;
+  }
+
+  /* ---------- school screens ---------- */
+  function screenStart(tab) {
+    const b = overlay();
+    b.innerHTML = head('School Document & Design Maker', 'ប្រើបានដោយសាលាដែលមានគណនីអនុម័តពីគណនីមេ') +
+      `<div class="tabs"><button data-t="login">មានលេខគណនីរួចហើយ</button><button data-t="reg">ស្នើសុំគណនីថ្មី</button></div><div class="pane"></div>
+       <div class="note">ទិន្នន័យសាលា (សិស្ស គម្រោង ព័ត៌មានសាលា) រក្សាទុកតែក្នុង browser របស់អ្នកប៉ុណ្ណោះ។<br>ទំនាក់ទំនងគណនីមេ៖ ${CONTACT}</div>
+       <button class="lnk" data-admin>🔑 ចូលជាគណនីមេ</button>`;
+    const pane = b.querySelector('.pane');
+    const show = (t) => {
+      b.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+      if (t === 'login') {
+        pane.innerHTML = `<label>លេខគណនីសាលា</label><input id="gCode" placeholder="SDM-XXXXXXXX" autocomplete="off"><button class="bt" id="gGo">ចូលប្រើ</button><div class="msg" id="gMsg"></div>`;
+        const go = pane.querySelector('#gGo'), m = pane.querySelector('#gMsg'), inp = pane.querySelector('#gCode');
+        inp.onkeydown = (e) => { if (e.key === 'Enter') go.click(); };
+        go.onclick = async () => {
+          const code = normCode(inp.value); if (!code) { msg(m, 'err', 'លេខគណនីមិនត្រឹមត្រូវ (ឧ. SDM-AB12CD34)'); return; }
+          go.disabled = true; msg(m, 'info', 'កំពុងពិនិត្យ…');
+          try { await check(code, m); } catch (e) { msg(m, 'err', errText(e)); }
+          go.disabled = false;
+        };
+      } else {
+        pane.innerHTML = `<label>ឈ្មោះសាលា *</label><input id="gName" placeholder="ឧ. សាលាបឋមសិក្សា…">
+          <label>លេខទូរស័ព្ទ / Telegram ទំនាក់ទំនង *</label><input id="gPhone" placeholder="ឧ. 012 345 678">
+          <button class="bt" id="gReg">ស្នើសុំគណនី</button><div class="msg" id="gMsg"></div>`;
+        const go = pane.querySelector('#gReg'), m = pane.querySelector('#gMsg');
+        go.onclick = async () => {
+          const name = pane.querySelector('#gName').value.trim().slice(0, 120), phone = pane.querySelector('#gPhone').value.trim().slice(0, 60);
+          if (!name || !phone) { msg(m, 'err', 'សូមបំពេញឈ្មោះសាលា និងលេខទំនាក់ទំនង'); return; }
+          go.disabled = true; msg(m, 'info', 'កំពុងផ្ញើសំណើ…');
+          try {
+            const c = await anon(); const code = newCode();
+            await c.fs.setDoc(c.fs.doc(c.db, COL, code), { name, phone, status: 'pending', createdAt: c.fs.serverTimestamp() });
+            save({ code, name, status: 'pending' }); screenWait();
+          } catch (e) { msg(m, 'err', errText(e)); go.disabled = false; }
+        };
+      }
+    };
+    b.querySelectorAll('.tabs button').forEach(x => x.onclick = () => show(x.dataset.t));
+    b.querySelector('[data-admin]').onclick = screenAdminLogin;
+    show(tab || 'login');
+  }
+  async function check(code, m) {
+    const c = await anon();
+    const s = await c.fs.getDoc(c.fs.doc(c.db, COL, code));
+    if (!s.exists()) { msg(m, 'err', 'រកមិនឃើញលេខគណនីនេះទេ'); return; }
+    const d = s.data(); save({ code, name: d.name, status: d.status, at: Date.now() });
+    if (d.status === 'approved') unlock();
+    else if (d.status === 'blocked') screenBlocked();
+    else screenWait();
+  }
+  function screenWait() {
+    const a = load() || {}; const b = overlay();
+    b.innerHTML = head('កំពុងរង់ចាំការអនុម័ត', esc(a.name || '')) +
+      `<div style="text-align:center;font-size:13px">លេខគណនីរបស់សាលា (សូមរក្សាទុក)៖</div><div class="code">${esc(a.code)}</div>
+       <div style="font-size:13px;line-height:1.8">សូមផ្ញើលេខគណនីនេះទៅគណនីមេ (${CONTACT}) ដើម្បីអនុម័ត។ ពេលបានអនុម័ត ចុច «ពិនិត្យម្ដងទៀត»។</div>
+       <button class="bt" id="gChk">🔄 ពិនិត្យម្ដងទៀត</button><button class="bt ghost" id="gCopy">📋 ចម្លងលេខគណនី</button><div class="msg" id="gMsg"></div>
+       <button class="lnk" id="gOther">ប្រើលេខគណនីផ្សេង</button>`;
+    const m = b.querySelector('#gMsg');
+    b.querySelector('#gChk').onclick = async (e) => { e.target.disabled = true; msg(m, 'info', 'កំពុងពិនិត្យ…'); try { await check(a.code, m); if (document.getElementById('gMsg') === m && (load() || {}).status === 'pending') msg(m, 'info', 'មិនទាន់អនុម័តនៅឡើយ'); } catch (er) { msg(m, 'err', errText(er)); } e.target.disabled = false; };
+    b.querySelector('#gCopy').onclick = () => { try { navigator.clipboard.writeText(a.code); msg(m, 'ok', 'បានចម្លង'); } catch (e) { } };
+    b.querySelector('#gOther').onclick = () => { localStorage.removeItem(LS); screenStart('login'); };
+  }
+  function screenBlocked() {
+    const a = load() || {}; const b = overlay();
+    b.innerHTML = head('គណនីត្រូវបានផ្អាក', esc(a.code || '')) + `<div style="text-align:center;font-size:14px;line-height:1.8">គណនីនេះត្រូវបានផ្អាកដោយគណនីមេ។ ទិន្នន័យរបស់អ្នកនៅតែមានក្នុង browser នេះ។<br>សូមទាក់ទង ${CONTACT}</div>
+      <button class="bt ghost" id="gOther">ប្រើលេខគណនីផ្សេង</button>`;
+    b.querySelector('#gOther').onclick = () => { localStorage.removeItem(LS); screenStart('login'); };
+  }
+
+  /* ---------- master (admin) ---------- */
+  function screenAdminLogin() {
+    const b = overlay();
+    b.innerHTML = head('គណនីមេ', 'ចូលដោយគណនី Google របស់គណនីមេ') +
+      `<button class="bt" id="aG">ចូលដោយ Google</button><div class="msg" id="aMsg"></div><button class="lnk" id="aBack">← ត្រឡប់</button>`;
+    const m = b.querySelector('#aMsg');
+    b.querySelector('#aBack').onclick = () => { const a = load(); a && a.status === 'pending' ? screenWait() : screenStart('login'); };
+    b.querySelector('#aG').onclick = async (e) => {
+      e.target.disabled = true; msg(m, 'info', 'កំពុងចូល…');
+      try {
+        const c = await cloud();
+        if (!(c.au.currentUser && c.au.currentUser.email === ADMIN_EMAIL)) await c.auth.signInWithPopup(c.au, new c.auth.GoogleAuthProvider());
+        if (c.au.currentUser.email !== ADMIN_EMAIL) { msg(m, 'err', 'គណនី ' + c.au.currentUser.email + ' មិនមែនជាគណនីមេទេ'); await c.auth.signOut(c.au); e.target.disabled = false; return; }
+        screenAdmin();
+      } catch (er) { msg(m, 'err', location.protocol === 'file:' ? 'គណនីមេត្រូវចូលតាមគេហទំព័រ vannybun.github.io/school-doc-maker (មិនមែនពីឯកសារក្នុងកុំព្យូទ័រ)' : errText(er)); e.target.disabled = false; }
+    };
+  }
+  let filter = 'pending';
+  async function screenAdmin() {
+    const b = overlay(); b.classList.add('wide');
+    b.innerHTML = head('គ្រប់គ្រងគណនីសាលា', 'គណនីមេ៖ ' + ADMIN_EMAIL) + `<div class="stats" id="aSt"></div>
+      <div class="tabs" id="aF"><button data-f="pending">កំពុងរង់ចាំ</button><button data-f="approved">បានអនុម័ត</button><button data-f="blocked">ផ្អាក</button><button data-f="all">ទាំងអស់</button></div>
+      <div style="max-height:52vh;overflow:auto"><table><thead><tr><th>លេខគណនី</th><th>ឈ្មោះសាលា</th><th>ទំនាក់ទំនង</th><th>ថ្ងៃស្នើ</th><th>ស្ថានភាព</th><th></th></tr></thead><tbody id="aT"><tr><td colspan="6">កំពុងផ្ទុក…</td></tr></tbody></table></div>
+      <div class="msg" id="aMsg"></div>
+      <div style="display:flex;gap:10px"><button class="bt ghost" id="aRe">🔄 ផ្ទុកឡើងវិញ</button><button class="bt ghost" id="aOut">ចាកចេញពីគណនីមេ</button><button class="bt" id="aUse">បើកកម្មវិធី</button></div>`;
+    const m = b.querySelector('#aMsg'), tb = b.querySelector('#aT');
+    const c = await cloud();
+    let rows = [];
+    const draw = () => {
+      b.querySelectorAll('#aF button').forEach(x => x.classList.toggle('on', x.dataset.f === filter));
+      const n = (s) => rows.filter(r => r.status === s).length;
+      b.querySelector('#aSt').innerHTML = `<div><b>${rows.length}</b>សាលាសរុប</div><div><b>${n('pending')}</b>កំពុងរង់ចាំ</div><div><b>${n('approved')}</b>បានអនុម័ត</div><div><b>${n('blocked')}</b>ផ្អាក</div>`;
+      const list = rows.filter(r => filter === 'all' || r.status === filter);
+      const KH = { pending: 'រង់ចាំ', approved: 'អនុម័ត', blocked: 'ផ្អាក' };
+      tb.innerHTML = list.length ? list.map(r => `<tr><td><b style="font-family:Montserrat,monospace">${esc(r.id)}</b></td><td>${esc(r.name)}</td><td>${esc(r.phone)}</td><td>${fmt(r.createdAt)}</td><td><span class="pill p-${esc(r.status)}">${KH[r.status] || esc(r.status)}</span></td><td style="white-space:nowrap">
+        ${r.status !== 'approved' ? `<button class="sm" style="background:#16a34a;color:#fff" data-a="approved" data-id="${esc(r.id)}">✔ អនុម័ត</button>` : ''}
+        ${r.status !== 'blocked' ? `<button class="sm" style="background:#f59e0b;color:#fff" data-a="blocked" data-id="${esc(r.id)}">⏸ ផ្អាក</button>` : ''}
+        <button class="sm" style="background:#fee2e2;color:#b91c1c" data-a="delete" data-id="${esc(r.id)}">🗑</button></td></tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:#94a3b8;padding:20px">គ្មាន</td></tr>';
+    };
+    const reload = async () => {
+      msg(m, 'info', 'កំពុងផ្ទុក…');
+      try { const q = await c.fs.getDocs(c.fs.collection(c.db, COL)); rows = q.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((x, y) => ((y.createdAt && y.createdAt.seconds) || 0) - ((x.createdAt && x.createdAt.seconds) || 0)); m.className = 'msg'; draw(); }
+      catch (e) { msg(m, 'err', errText(e)); }
+    };
+    tb.onclick = async (e) => {
+      const bt = e.target.closest('button[data-a]'); if (!bt) return;
+      const id = bt.dataset.id, act = bt.dataset.a;
+      if (act === 'delete' && !confirm('លុបគណនី ' + id + '? សាលានេះនឹងមិនអាចចូលប្រើបានទៀតទេ។')) return;
+      bt.disabled = true;
+      try {
+        const ref = c.fs.doc(c.db, COL, id);
+        if (act === 'delete') await c.fs.deleteDoc(ref); else await c.fs.updateDoc(ref, { status: act, updatedAt: c.fs.serverTimestamp() });
+        await reload(); msg(m, 'ok', act === 'approved' ? 'បានអនុម័ត ' + id : act === 'blocked' ? 'បានផ្អាក ' + id : 'បានលុប ' + id);
+      } catch (er) { msg(m, 'err', errText(er)); bt.disabled = false; }
+    };
+    b.querySelectorAll('#aF button').forEach(x => x.onclick = () => { filter = x.dataset.f; draw(); });
+    b.querySelector('#aRe').onclick = reload;
+    b.querySelector('#aOut').onclick = async () => { await c.auth.signOut(c.au); fb = null; screenStart('login'); };
+    b.querySelector('#aUse').onclick = () => { save({ code: 'ADMIN', name: 'គណនីមេ', status: 'approved', admin: true, at: Date.now() }); unlock(); };
+    reload();
+  }
+
+  /* ---------- start ---------- */
+  A.account = { admin: () => screenAdminLogin(), current: load, signOut: () => { localStorage.removeItem(LS); screenStart('login'); } };
+  function start() {
+    if (/[?#&]admin\b/.test(location.search + location.hash)) { screenAdminLogin(); return; }
+    const a = load();
+    if (!a) { screenStart('reg'); return; }
+    if (a.status === 'approved') {
+      unlock();
+      if (a.admin) return;
+      // re-check quietly when online; lock only if the master blocked or deleted it
+      if (navigator.onLine !== false) anon().then(c => c.fs.getDoc(c.fs.doc(c.db, COL, a.code))).then(s => {
+        if (!s.exists()) { save(Object.assign(a, { status: 'deleted' })); screenStart('login'); }
+        else if (s.data().status !== 'approved') { save(Object.assign(a, { status: s.data().status })); s.data().status === 'blocked' ? screenBlocked() : screenWait(); }
+      }).catch(() => { });
+      return;
+    }
+    if (a.status === 'blocked') { screenBlocked(); anon().then(c => c.fs.getDoc(c.fs.doc(c.db, COL, a.code))).then(s => { if (s.exists() && s.data().status === 'approved') { save(Object.assign(a, { status: 'approved' })); unlock(); } }).catch(() => { }); return; }
+    if (a.status === 'pending') { screenWait(); anon().then(() => check(a.code, document.createElement('div'))).catch(() => { }); return; }
+    screenStart('login');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})(window.App);
+
+</script>
 <script>/* js/app.js */
 /* app.js — start-up, navigation, dashboard, template galleries, projects, my templates, guide */
 (function (A) {
@@ -37891,7 +38143,8 @@ A.FRAME_META=[{"id": "f01", "port": false, "corner": false, "ins": [0.0825, 0.17
 <h2>របៀបប្រើកម្មវិធី School Document &amp; Design Maker</h2>
 <p>កម្មវិធីនេះដំណើរការក្រៅបណ្ដាញ (Offline)។ ទិន្នន័យទាំងអស់រក្សាទុកក្នុងកុំព្យូទ័ររបស់អ្នក។ ប្រើ Google Chrome ឬ Microsoft Edge។</p>
 <h3>✨ មុខងារថ្មី</h3>
-<ul><li><b>រចនាក្របសៀវភៅ ១៨០ ម៉ូតថ្មី</b> — ចែកជា ៦ ផ្នែក៖ គ្រូ (សៀវភៅរដ្ឋបាល • សៀវភៅទូទៅ) សិស្ស (មត្តេយ្យ • បឋម • អនុ/វិទ្យាល័យ) និងគំរូបន្ថែម។ ម៉ូតនីមួយៗមានក្របមុខ និងក្រោយ។</li>
+<ul><li><b>គណនីសាលា</b> — សាលាថ្មីស្នើសុំគណនី ហើយគណនីមេអនុម័ត។ ក្នុងម៉ាស៊ីនមេ រក្សាតែលេខគណនី ឈ្មោះសាលា និងលេខទំនាក់ទំនង។ ទិន្នន័យសាលាទាំងអស់នៅក្នុង browser របស់សាលា។ គណនីមេ៖ បើក …/school-doc-maker/?admin</li>
+<li><b>រចនាក្របសៀវភៅ ១៨០ ម៉ូតថ្មី</b> — ចែកជា ៦ ផ្នែក៖ គ្រូ (សៀវភៅរដ្ឋបាល • សៀវភៅទូទៅ) សិស្ស (មត្តេយ្យ • បឋម • អនុ/វិទ្យាល័យ) និងគំរូបន្ថែម។ ម៉ូតនីមួយៗមានក្របមុខ និងក្រោយ។</li>
 <li><b>និទ្ទេស</b> — ក្នុងបញ្ជីសិស្ស ជួរ «និទ្ទេស» មានប៊ូតុង ▾ ជ្រើសជាខ្មែរ ឬអង់គ្លេស (A B C… Excellent…) ឬវាយដោយដៃ។</li>
 <li><b>ប័ណ្ណសរសើរ ៥០ ម៉ូតថ្មី</b> ពីស៊ុមរបស់លោកគ្រូ (ក្រុម «ស៊ុម…(ថ្មី)») — មានទាំងស៊ុមបញ្ឈរ និងស៊ុមជ្រុង។</li>
 <li><b>ក្រដាសសរសេរ/ប្រឡង ៣០ គំរូ</b> — បន្ទាត់ ក្រឡា ក្រដាសចម្លើយ ក ខ គ ឃ / A B C D តារាងកាលវិភាគ វត្តមាន ពិន្ទុ… បោះពុម្ពឱ្យសិស្ស។ ក្បាលក្រដាសមានឈ្មោះ ថ្នាក់ ថ្ងៃទី ពិន្ទុ។</li>
