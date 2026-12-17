@@ -37918,6 +37918,211 @@ input,select,textarea{font-size:16px}
 })(window.App);
 
 </script>
+<script>/* js/pack_i.js */
+/* pack_i.js — កន្លែងរក្សាទុកទិន្នន័យ៖ (១) តែក្នុង browser នេះ (២) Google Drive (Gmail) របស់សាលា ដោយស្វ័យប្រវត្តិ
+   Google Drive ប្រើសិទ្ធិ drive.file៖ កម្មវិធីមើលឃើញតែឯកសារដែលខ្លួនបង្កើតប៉ុណ្ណោះ មិនអាចមើលឯកសារផ្សេងៗរបស់អ្នកទេ។ */
+(function (A) {
+  'use strict';
+  const U = A.util, S = A.state, h = U.h;
+  const CLIENT_ID = '__SDM_GCLIENT__';
+  const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  const FILE_NAME = 'SchoolDocMaker - ទិន្នន័យសាលា (កុំលុប).json';
+  const LS_MODE = 'sdm_storage', LS_META = 'sdm_sync', SS_TOK = 'sdm_gtok';
+  const READY = /\.apps\.googleusercontent\.com$/.test(CLIENT_ID) && /^https:$/.test(location.protocol);
+
+  const mode = () => localStorage.getItem(LS_MODE) || '';
+  const setMode = (m) => localStorage.setItem(LS_MODE, m);
+  const meta = () => { try { return JSON.parse(localStorage.getItem(LS_META) || '{}'); } catch (e) { return {}; } };
+  const setMeta = (o) => localStorage.setItem(LS_META, JSON.stringify(Object.assign(meta(), o)));
+  const hhmm = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+
+  /* ---------- token (Google Identity Services) ---------- */
+  let gis = null, tok = null, tokExp = 0, client = null;
+  try { const s = JSON.parse(sessionStorage.getItem(SS_TOK) || 'null'); if (s && s.exp > Date.now() + 60000) { tok = s.t; tokExp = s.exp; } } catch (e) { }
+  const loadGIS = () => gis || (gis = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = res; s.onerror = () => { gis = null; rej(new Error('network')); }; document.head.appendChild(s); }));
+  const haveTok = () => tok && tokExp > Date.now() + 60000;
+  async function getToken(interactive) {
+    if (haveTok()) return tok;
+    if (!interactive) throw new Error('need_login');
+    await loadGIS();
+    return new Promise((res, rej) => {
+      client = google.accounts.oauth2.initTokenClient({ client_id: CLIENT_ID, scope: SCOPE, prompt: '', hint: meta().email || undefined,
+        callback: (r) => { if (r.error) return rej(new Error(r.error)); tok = r.access_token; tokExp = Date.now() + (r.expires_in || 3600) * 1000; sessionStorage.setItem(SS_TOK, JSON.stringify({ t: tok, exp: tokExp })); res(tok); },
+        error_callback: (e) => rej(new Error(e && e.type || 'popup')) });
+      client.requestAccessToken();
+    });
+  }
+  async function api(path, opt = {}) {
+    const t = await getToken(false);
+    const r = await fetch('https://www.googleapis.com/' + path, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + t }, opt.headers || {}) }));
+    if (r.status === 401) { tok = null; sessionStorage.removeItem(SS_TOK); throw new Error('need_login'); }
+    if (!r.ok) throw new Error('drive_' + r.status);
+    return r;
+  }
+
+  /* ---------- snapshot ---------- */
+  async function snapshot() {
+    return { app: 'school-doc-maker', version: 1, savedAt: new Date().toISOString(), school: S.school, settings: S.settings, years: S.years, classes: S.classes, students: S.students, projects: await A.db.all('projects'), mytemplates: await A.db.all('mytemplates') };
+  }
+  let restoring = false;
+  async function applySnapshot(d) {
+    restoring = true;
+    try {
+      for (const s of ['years', 'classes', 'students', 'projects', 'mytemplates']) { await A.db.clear(s); if ((d[s] || []).length) await A.db.putMany(s, d[s]); }
+      await A.db.kvSet('school', d.school || {}); await A.db.kvSet('settings', d.settings || {});
+    } finally { restoring = false; }
+  }
+
+  /* ---------- Drive file ---------- */
+  async function findFile() {
+    const m = meta();
+    if (m.fileId) { try { const r = await api('drive/v3/files/' + m.fileId + '?fields=id,trashed,modifiedTime,appProperties'); const f = await r.json(); if (!f.trashed) return f; } catch (e) { if (e.message === 'need_login') throw e; } }
+    const q = encodeURIComponent("appProperties has { key='sdm' and value='data' } and trashed=false");
+    const r = await api('drive/v3/files?q=' + q + '&orderBy=modifiedTime desc&pageSize=5&fields=files(id,modifiedTime,appProperties)');
+    const f = ((await r.json()).files || [])[0] || null;
+    if (f) setMeta({ fileId: f.id });
+    return f;
+  }
+  async function upload() {
+    const data = await snapshot(); const body = JSON.stringify(data);
+    let f = await findFile();
+    const props = { sdm: 'data', savedAt: data.savedAt, device: deviceId() };
+    if (!f) {
+      const bd = 'sdm' + Math.random().toString(36).slice(2);
+      const mp = `--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: FILE_NAME, mimeType: 'application/json', appProperties: props, description: 'ទិន្នន័យកម្មវិធី School Document & Design Maker (សិស្ស គម្រោង ព័ត៌មានសាលា)' })}\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${bd}--`;
+      const r = await api('upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + bd }, body: mp });
+      f = await r.json();
+    } else {
+      await api('drive/v3/files/' + f.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ appProperties: props }) });
+      await api('upload/drive/v3/files/' + f.id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
+    }
+    setMeta({ fileId: f.id, lastSaved: Date.now(), remoteSavedAt: data.savedAt, dirty: false });
+  }
+  async function download(f) {
+    f = f || await findFile(); if (!f) return null;
+    const r = await api('drive/v3/files/' + f.id + '?alt=media');
+    return r.json();
+  }
+  const deviceId = () => { let d = localStorage.getItem('sdm_device'); if (!d) { d = Math.random().toString(36).slice(2, 10); localStorage.setItem('sdm_device', d); } return d; };
+
+  /* ---------- auto save: watch every database write ---------- */
+  let timer = null, busy = false, status = 'idle';
+  const WRITES = ['put', 'putMany', 'del', 'delMany', 'clear', 'kvSet'];
+  WRITES.forEach(k => { const orig = A.db[k]; A.db[k] = function () { const p = orig.apply(this, arguments); if (!restoring && mode() === 'google') { setMeta({ dirty: true }); schedule(); } return p; }; });
+  function schedule(ms) { clearTimeout(timer); timer = setTimeout(sync, ms || 6000); paint(); }
+  async function sync() {
+    if (mode() !== 'google' || busy) return;
+    if (!haveTok()) { status = 'login'; paint(); return; }
+    busy = true; status = 'saving'; paint();
+    try { await upload(); status = 'ok'; }
+    catch (e) { status = e.message === 'need_login' ? 'login' : 'error'; if (status === 'error') schedule(30000); }
+    busy = false; paint();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && meta().dirty && mode() === 'google') sync(); });
+
+  /* first connection on this device, or data changed on another device */
+  async function reconcile() {
+    const f = await findFile();
+    const m = meta();
+    if (!f) { await upload(); return 'uploaded'; }
+    const remote = f.appProperties && f.appProperties.savedAt;
+    if (remote && remote !== m.remoteSavedAt) {
+      const nLocal = S.students.length + (await A.db.all('projects')).length;
+      const choice = nLocal === 0 && !m.dirty ? 'drive' : await askConflict(remote);
+      if (choice === 'drive') { const d = await download(f); if (d && d.app === 'school-doc-maker') { await applySnapshot(d); setMeta({ remoteSavedAt: remote, lastSaved: Date.now(), dirty: false }); U.toast('បានទាញទិន្នន័យពី Google Drive។ កំពុងបើកឡើងវិញ…', 'ok'); setTimeout(() => location.reload(), 800); return 'downloaded'; } }
+      else if (choice === 'local') { await upload(); return 'uploaded'; }
+      return 'skip';
+    }
+    if (m.dirty) await upload();
+    return 'same';
+  }
+  const askConflict = (remote) => new Promise(res => {
+    U.modal({ title: '☁ ទិន្នន័យនៅ Google Drive', body: `<p>នៅលើ Google Drive មានទិន្នន័យដែលរក្សាទុកនៅ <b>${hhmm(remote)}</b> (ប្រហែលពីឧបករណ៍ផ្សេង)។ តើចង់ប្រើមួយណា?</p><p class="small muted">«ប្រើពី Drive» នឹងជំនួសទិន្នន័យក្នុង browser នេះ។ «ប្រើក្នុង browser នេះ» នឹងសរសេរជាន់លើឯកសារនៅ Drive។</p>`,
+      buttons: [{ label: 'ចាំពេលក្រោយ', cls: 'ghost', onClick: () => res('skip') }, { label: 'ប្រើក្នុង browser នេះ', cls: 'ghost', onClick: () => res('local') }, { label: '⬇ ប្រើពី Drive', cls: 'primary', onClick: () => res('drive') }],
+      onClose: () => res('skip') });
+  });
+
+  async function connect() {
+    if (!READY) { U.toast(location.protocol === 'file:' ? 'Google Drive ប្រើបានតែពីគេហទំព័រ vannybun.github.io/school-doc-maker' : 'មុខងារ Google Drive មិនទាន់រៀបចំរួច', 'err', 5000); return false; }
+    try {
+      await getToken(true);
+      const who = await (await api('drive/v3/about?fields=user(emailAddress,displayName)')).json();
+      setMeta({ email: who.user && who.user.emailAddress });
+      setMode('google'); status = 'saving'; paint();
+      await reconcile(); status = 'ok'; paint();
+      U.toast('បានភ្ជាប់ Google Drive៖ ' + (meta().email || ''), 'ok', 4000);
+      return true;
+    } catch (e) { status = 'error'; paint(); U.toast('មិនអាចភ្ជាប់ Google Drive បាន (' + e.message + ')', 'err', 5000); return false; }
+  }
+  function useBrowser() { const t = tok; setMode('browser'); tok = null; sessionStorage.removeItem(SS_TOK); try { if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => { }); } catch (e) { } status = 'idle'; paint(); }
+
+  /* ---------- UI: status chip + dialog ---------- */
+  const css = `.st-chip{border:0;border-radius:10px;padding:7px 11px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;background:#f1f5f9;color:#334155}
+.st-chip.g{background:#e0f2fe;color:#075985}.st-chip.warn{background:#fef3c7;color:#92400e}.st-chip.err{background:#fee2e2;color:#991b1b}
+.st-opt{border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer;display:flex;gap:12px;align-items:flex-start}
+.st-opt.on{border-color:var(--pri);background:var(--pri-l)}.st-opt .ic{font-size:28px;line-height:1}.st-opt b{display:block;font-size:15px;margin-bottom:2px}.st-opt p{margin:0;font-size:13px;color:var(--muted);line-height:1.7}
+.st-opt.dis{opacity:.55;cursor:not-allowed}
+@media (max-width:860px){.st-chip{padding:6px 8px;font-size:12px}.st-chip .tx{display:none}}`;
+  const stEl = document.createElement('style'); stEl.textContent = css; document.head.appendChild(stEl);
+  function chipText() {
+    if (mode() !== 'google') return ['💻', 'ក្នុង browser', ''];
+    if (status === 'saving' || busy) return ['☁', 'កំពុងរក្សាទុក…', 'g'];
+    if (status === 'login' || !haveTok()) return ['☁', meta().dirty ? 'ចុចដើម្បីរក្សាទុកទៅ Drive' : 'ចុចដើម្បីភ្ជាប់ Drive', 'warn'];
+    if (status === 'error') return ['⚠', 'រក្សាទុកមិនបាន', 'err'];
+    if (meta().dirty) return ['☁', 'រង់ចាំរក្សាទុក…', 'g'];
+    return ['☁', 'បានរក្សាទុក ' + hhmm(meta().lastSaved).slice(-5), 'g'];
+  }
+  function paint() {
+    const tr = document.querySelector('.topbar-right'); if (!tr) return;
+    let c = document.getElementById('stChip');
+    if (!c) { c = h('button.st-chip', { id: 'stChip', title: 'កន្លែងរក្សាទុកទិន្នន័យ', onclick: chipClick }); tr.insertBefore(c, tr.firstChild); }
+    const [i, t, cls] = chipText();
+    c.className = 'st-chip' + (cls ? '.' + cls : '').replace('.', ' ');
+    c.innerHTML = ''; c.append(i + ' ', h('span.tx', null, t));
+  }
+  async function chipClick() {
+    if (mode() === 'google' && !haveTok()) { await connect(); return; }
+    dialog();
+  }
+  function dialog() {
+    const m = meta(), cur = mode() || 'browser';
+    const opt = (k, ic, title, desc, dis) => h('div.st-opt' + (cur === k ? '.on' : '') + (dis ? '.dis' : ''), { 'data-k': k }, h('span.ic', null, ic), h('div', null, h('b', null, title), h('p', null, desc)));
+    const o1 = opt('browser', '💻', 'រក្សាទុកតែក្នុង browser នេះ', 'ទិន្នន័យនៅតែក្នុងកុំព្យូទ័រ/ទូរស័ព្ទនេះ។ គ្មានការផ្ញើទៅ internet។ បើលុប browser ឬប្ដូរឧបករណ៍ ត្រូវប្រើ «បម្រុងទុក (.json)» ក្នុងទំព័រព័ត៌មានសាលា។');
+    const o2 = opt('google', '☁', 'រក្សាទុកស្វ័យប្រវត្តិក្នុង Google Drive (Gmail) របស់សាលា', 'រាល់ការកែប្រែ រក្សាទុកទៅ Drive របស់អ្នកដោយស្វ័យប្រវត្តិ ក្នុងឯកសារ «' + FILE_NAME + '»។ ប្រើបានច្រើនឧបករណ៍ (ចូល Gmail ដដែល)។ កម្មវិធីមើលឃើញតែឯកសារនេះប៉ុណ្ណោះ។' + (READY ? '' : location.protocol === 'file:' ? ' (ប្រើបានតែពីគេហទំព័រ vannybun.github.io/school-doc-maker)' : ' (មិនទាន់រៀបចំរួច)'), !READY);
+    const info = h('div.small.muted', { style: { margin: '6px 2px 0', lineHeight: '1.8' } },
+      mode() === 'google' ? ['គណនី៖ ', h('b', null, m.email || '—'), ' • រក្សាទុកចុងក្រោយ៖ ', h('b', null, hhmm(m.lastSaved)), haveTok() ? '' : ' • ត្រូវចុច «ភ្ជាប់» ម្ដងក្នុងមួយវគ្គ (session)'] : '');
+    const body = h('div', null, o1, o2, info);
+    const buttons = [{ label: 'បិទ', cls: 'ghost', value: null }];
+    if (mode() === 'google') {
+      buttons.unshift({ label: '⬇ ទាញពី Drive', cls: 'ghost', onClick: async () => { try { await getToken(true); const f = await findFile(); if (!f) { U.toast('មិនទាន់មានឯកសារនៅ Drive', 'err'); return; } if (!(await U.confirm('ជំនួសទិន្នន័យក្នុង browser នេះ ដោយទិន្នន័យពី Google Drive?', 'ទាញយក', true))) return; const d = await download(f); await applySnapshot(d); setMeta({ remoteSavedAt: f.appProperties && f.appProperties.savedAt, dirty: false, lastSaved: Date.now() }); location.reload(); } catch (e) { U.toast('មិនបាន៖ ' + e.message, 'err'); } } });
+      buttons.push({ label: '☁ រក្សាទុកឥឡូវ', cls: 'primary', onClick: async () => { try { await getToken(true); setMeta({ dirty: true }); await sync(); U.toast(status === 'ok' ? 'បានរក្សាទុកទៅ Google Drive ✓' : 'រក្សាទុកមិនបាន', status === 'ok' ? 'ok' : 'err'); } catch (e) { U.toast('មិនបាន៖ ' + e.message, 'err'); } } });
+    }
+    U.modal({ title: '🗄 កន្លែងរក្សាទុកទិន្នន័យ', body, buttons });
+    o1.onclick = async () => { if (mode() === 'google' && !(await U.confirm('ឈប់រក្សាទុកទៅ Google Drive? ទិន្នន័យនៅក្នុង browser នេះនៅដដែល ហើយឯកសារនៅ Drive ក៏មិនត្រូវលុបដែរ។', 'ឈប់', false))) return; useBrowser(); document.querySelectorAll('.modal-wrap').forEach(x => x.remove()); U.toast('ទិន្នន័យរក្សាទុកតែក្នុង browser នេះ', 'ok'); };
+    o2.onclick = async () => { if (!READY) { connect(); return; } document.querySelectorAll('.modal-wrap').forEach(x => x.remove()); await connect(); };
+  }
+  A.storage = { dialog, connect, sync, mode };
+
+  /* button on the school info page next to backup */
+  const mo = new MutationObserver(() => {
+    if (!document.getElementById('stChip')) paint();
+    const bk = [...document.querySelectorAll('button')].find(b => /បម្រុងទុក \(ទាញយកឯកសារ/.test(b.textContent));
+    if (bk && !document.getElementById('stOpen')) bk.parentNode.insertBefore(h('button.btn.primary', { id: 'stOpen', onclick: dialog }, '🗄 កន្លែងរក្សាទុក (browser / Google Drive)'), bk);
+  });
+  function start() {
+    paint(); mo.observe(document.body, { childList: true, subtree: true });
+    if (mode() === 'google' && haveTok()) reconcile().then(() => { status = 'ok'; paint(); }).catch(() => { status = 'login'; paint(); });
+    else if (mode() === 'google') { status = 'login'; paint(); }
+    // first run: let the school choose once (after the account gate is passed)
+    if (!mode()) {
+      const ask = () => { if (document.getElementById('sdmGate') || document.querySelector('.modal-wrap')) { setTimeout(ask, 2500); return; } setMode('browser'); if (READY) dialog(); else paint(); };
+      setTimeout(ask, 2500);
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})(window.App);
+
+</script>
 <script>/* js/app.js */
 /* app.js — start-up, navigation, dashboard, template galleries, projects, my templates, guide */
 (function (A) {
@@ -38264,7 +38469,8 @@ input,select,textarea{font-size:16px}
 <h2>របៀបប្រើកម្មវិធី School Document &amp; Design Maker</h2>
 <p>កម្មវិធីនេះដំណើរការក្រៅបណ្ដាញ (Offline)។ ទិន្នន័យទាំងអស់រក្សាទុកក្នុងកុំព្យូទ័ររបស់អ្នក។ ប្រើ Google Chrome ឬ Microsoft Edge។</p>
 <h3>✨ មុខងារថ្មី</h3>
-<ul><li><b>📲 ដំឡើងកម្មវិធី</b> — ចុច «ដំឡើងកម្មវិធី» ក្នុងម៉ឺនុយ ដើម្បីដាក់ shortcut លើទូរស័ព្ទ ឬកុំព្យូទ័រ។ ប្លង់ក៏បត់បែនតាមទូរស័ព្ទ និងថេប្លេតដែរ។</li>
+<ul><li><b>🗄 កន្លែងរក្សាទុក</b> — ចុចប៊ូតុង 💻/☁ នៅខាងលើស្ដាំ ដើម្បីជ្រើស៖ រក្សាទុកតែក្នុង browser ឬរក្សាទុកស្វ័យប្រវត្តិក្នុង Google Drive (Gmail) របស់សាលា។</li>
+<li><b>📲 ដំឡើងកម្មវិធី</b> — ចុច «ដំឡើងកម្មវិធី» ក្នុងម៉ឺនុយ ដើម្បីដាក់ shortcut លើទូរស័ព្ទ ឬកុំព្យូទ័រ។ ប្លង់ក៏បត់បែនតាមទូរស័ព្ទ និងថេប្លេតដែរ។</li>
 <li><b>គណនីសាលា</b> — សាលាថ្មីស្នើសុំគណនី ហើយគណនីមេអនុម័ត។ ក្នុង Google Sheet របស់គណនីមេ រក្សាតែលេខគណនី ឈ្មោះសាលា និងលេខទំនាក់ទំនង។ ទិន្នន័យសាលាទាំងអស់នៅក្នុង browser របស់សាលា។ គណនីមេ (ម្ចាស់ Google Sheet) អនុម័តដោយប្ដូរជួរ status ទៅ approved</li>
 <li><b>រចនាក្របសៀវភៅ ១៨០ ម៉ូតថ្មី</b> — ចែកជា ៦ ផ្នែក៖ គ្រូ (សៀវភៅរដ្ឋបាល • សៀវភៅទូទៅ) សិស្ស (មត្តេយ្យ • បឋម • អនុ/វិទ្យាល័យ) និងគំរូបន្ថែម។ ម៉ូតនីមួយៗមានក្របមុខ និងក្រោយ។</li>
 <li><b>និទ្ទេស</b> — ក្នុងបញ្ជីសិស្ស ជួរ «និទ្ទេស» មានប៊ូតុង ▾ ជ្រើសជាខ្មែរ ឬអង់គ្លេស (A B C… Excellent…) ឬវាយដោយដៃ។</li>
