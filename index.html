@@ -37620,7 +37620,7 @@ A.FRAME_META=[{"id": "f01", "port": false, "corner": false, "ins": [0.0825, 0.17
     b.innerHTML = head('School Document & Design Maker', 'ប្រើបានដោយសាលាដែលមានគណនីអនុម័តពីគណនីមេ') +
       `<div class="tabs"><button data-t="login">មានលេខគណនីរួចហើយ</button><button data-t="reg">ស្នើសុំគណនីថ្មី</button></div><div class="pane"></div>
        <div class="note">ទិន្នន័យសាលា (សិស្ស គម្រោង ព័ត៌មានសាលា) រក្សាទុកតែក្នុង browser របស់អ្នកប៉ុណ្ណោះ។<br>ទំនាក់ទំនងគណនីមេ៖ ${CONTACT}</div>
-       <button class="lnk" data-admin>🔑 គណនីមេ (អនុម័តគណនី)</button>`;
+       <button class="lnk" data-admin>🔑 គណនីមេ (អនុម័តគណនី)</button><button class="lnk" data-install>📲 ដំឡើងកម្មវិធី (Add shortcut)</button>`;
     const pane = b.querySelector('.pane');
     const show = (t) => {
       b.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
@@ -37650,6 +37650,7 @@ A.FRAME_META=[{"id": "f01", "port": false, "corner": false, "ins": [0.0825, 0.17
     };
     b.querySelectorAll('.tabs button').forEach(x => x.onclick = () => show(x.dataset.t));
     b.querySelector('[data-admin]').onclick = () => window.open(SHEET_URL, '_blank');
+    b.querySelector('[data-install]').onclick = async () => { if (!A.pwa) return; await A.pwa.install(); document.querySelectorAll('.modal-wrap').forEach(m => { m.style.zIndex = 2147483600; }); };
     show(tab || 'login');
   }
   async function check(code, m) {
@@ -37697,6 +37698,221 @@ A.FRAME_META=[{"id": "f01", "port": false, "corner": false, "ins": [0.0825, 0.17
     if (a.status === 'blocked') { screenBlocked(); recheck(); return; }
     if (a.status === 'pending') { screenWait(); recheck(); return; }
     screenStart('login');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})(window.App);
+
+</script>
+<script>/* js/pack_h.js */
+/* pack_h.js — ដំឡើងជាកម្មវិធី (Add shortcut / PWA) និងប្លង់បត់បែនតាមឧបករណ៍ (ទូរស័ព្ទ ថេប្លេត កុំព្យូទ័រ) */
+(function (A) {
+  'use strict';
+  const U = A.util;
+  const SITE = 'https://vannybun.github.io/school-doc-maker/';
+  const isWeb = /^https?:$/.test(location.protocol);
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  /* ================= responsive CSS ================= */
+  const css = `
+.install-btn{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:12px;padding:10px 12px;margin:0 0 10px;background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+.install-btn small{display:block;font-weight:400;opacity:.85;font-size:11px}
+.tb-install{border:0;border-radius:10px;padding:7px 12px;background:#ede9fe;color:#5b21b6;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.sb-backdrop{display:none}
+.ed-props-tab{display:none!important}
+.ins-steps{margin:8px 0 0;padding-left:20px;line-height:1.9}
+.ins-steps b{color:#4c1d95}
+@supports (padding:max(0px)){.app,.fullview{padding-bottom:env(safe-area-inset-bottom)}}
+input,select,textarea{font-size:16px}
+@media (min-width:861px){input,select,textarea{font-size:inherit}}
+
+/* ---------- tablet ---------- */
+@media (max-width:1100px) and (min-width:861px){
+  .ed-top .pname{width:160px}
+  .ed-top label.small{display:none}
+}
+
+/* ---------- phone & small tablet ---------- */
+@media (max-width:860px){
+  html,body{overscroll-behavior:none}
+  .app{height:100dvh}
+  .sb-backdrop{display:block;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:55;opacity:0;pointer-events:none;transition:.2s}
+  .sidebar.open~.sb-backdrop,.sb-backdrop.on{opacity:1;pointer-events:auto}
+  .sidebar{width:min(82vw,300px);box-shadow:0 0 40px rgba(0,0,0,.35)}
+  .topbar{height:56px;padding:0 10px;gap:8px}
+  .topbar h1{font-size:16px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .year-pick select{max-width:118px;font-size:14px}
+  .tb-install{padding:6px 9px;font-size:13px}
+  .view{padding:12px}
+  .hero{flex-direction:column;align-items:flex-start;padding:18px;gap:12px;border-radius:16px}
+  .hero h2{font-size:18px;line-height:1.5;word-break:break-word}
+  .hero p{font-size:13.5px}
+  .hero .hero-logo{width:56px;height:56px}
+  .hero button,.hero .btn{white-space:normal;text-align:left;max-width:100%}
+  .section-head{flex-wrap:wrap;gap:10px}
+  .section-head h2{font-size:18px}
+  .tpl-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tpl .tn{font-size:12px;padding:6px 8px}
+  .tpl-filter{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tpl-filter::-webkit-scrollbar{display:none}
+  .tpl-filter .chip{flex:none}
+  .mod-cards{grid-template-columns:1fr 1fr;gap:10px}
+  .modal{width:calc(100vw - 16px)!important;max-width:none!important;max-height:calc(100dvh - 16px)!important}
+  .modal-wrap{padding:8px!important;align-items:flex-end!important}
+  .tbl-wrap,.tbl{-webkit-overflow-scrolling:touch}
+  .btn{min-height:38px}
+  .icon-btn{min-width:36px;min-height:36px}
+
+  /* --- editor: canvas on top, tab bar at the bottom, panels as bottom sheets --- */
+  .ed{height:100dvh}
+  .ed-top{height:52px;gap:4px;padding:0 6px;overflow-x:auto;scrollbar-width:none}
+  .ed-top::-webkit-scrollbar{display:none}
+  .ed-top>*{flex:none}
+  .ed-top .pname{width:120px;font-size:14px}
+  .ed-top label.small{display:none}
+  .ed-top .sep{display:none}
+  .ed-top .btn.sm{padding:6px 9px;font-size:13px}
+  .ed-body{flex-direction:column;position:relative}
+  .ed-center{order:1;flex:1;min-height:0}
+  .ed-stage-wrap{padding:14px}
+  .ed-left{order:2;width:100%!important;height:auto!important;border:0!important;flex-direction:column-reverse;flex:none;background:#fff}
+  .ed-tabs{width:100%;flex-direction:row;border:0;border-top:1px solid var(--line);padding:0 0 env(safe-area-inset-bottom);background:#fff;justify-content:space-around}
+  .ed-tabs button{flex:1;padding:7px 0 6px;font-size:11px;border-radius:0}
+  .ed-tabs button i{font-size:19px}
+  .ed-props-tab{display:flex!important}
+  .ed-panel{max-height:44dvh;border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(0,0,0,.12);border-radius:16px 16px 0 0}
+  .ed[data-sheet="none"] .ed-panel,.ed[data-sheet="props"] .ed-panel{display:none}
+  .ed[data-sheet="left"] .ed-tabs button.on{color:var(--pri);background:var(--pri-l)}
+  .ed:not([data-sheet="left"]) .ed-tabs button.on{background:none;color:var(--muted)}
+  .ed[data-sheet="props"] .ed-props-tab{color:var(--pri)!important;background:var(--pri-l)!important}
+  .ed-right{order:2;display:none;width:100%!important;height:auto!important;max-height:44dvh;border:0!important;border-top:1px solid var(--line)!important;box-shadow:0 -10px 30px rgba(0,0,0,.12);border-radius:16px 16px 0 0}
+  .ed[data-sheet="props"] .ed-right{display:block}
+  .ed-body>.ed-right{order:2}
+  .ed-body>.ed-left{order:3}
+  .sheet-grip{display:block;width:44px;height:5px;border-radius:3px;background:#cbd5e1;margin:-4px auto 10px}
+  .handle{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%}
+  .art-grid{grid-template-columns:repeat(5,1fr)}
+  .add-grid{grid-template-columns:repeat(4,1fr)}
+  .mini-tpl{grid-template-columns:repeat(3,1fr)}
+  .xe .ed-left{flex-direction:column}
+}
+@media (min-width:600px) and (max-width:860px){.tpl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mod-cards{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:430px){
+  .mod-cards{grid-template-columns:1fr 1fr}
+  .art-grid{grid-template-columns:repeat(4,1fr)}
+  .add-grid{grid-template-columns:repeat(3,1fr)}
+  .mini-tpl{grid-template-columns:1fr 1fr}
+  .year-pick select{max-width:104px;font-size:13px;padding:4px 6px}
+}
+@media (min-width:861px){.sheet-grip{display:none}}
+`;
+  const st = document.createElement('style'); st.id = 'packH'; st.textContent = css; document.head.appendChild(st);
+
+  /* ================= PWA: manifest, icons, service worker ================= */
+  function head() {
+    const add = (tag, attrs) => { const e = document.createElement(tag); Object.assign(e, attrs); document.head.appendChild(e); return e; };
+    if (!document.querySelector('link[rel=manifest]') && isWeb) add('link', { rel: 'manifest', href: 'manifest.webmanifest' });
+    if (!document.querySelector('meta[name=theme-color]')) { const m = add('meta', { name: 'theme-color' }); m.content = '#4f46e5'; }
+    [['apple-mobile-web-app-capable', 'yes'], ['mobile-web-app-capable', 'yes'], ['apple-mobile-web-app-title', 'SchoolDoc'], ['apple-mobile-web-app-status-bar-style', 'black-translucent']].forEach(([n, c]) => { const m = document.createElement('meta'); m.name = n; m.content = c; document.head.appendChild(m); });
+    if (isWeb) add('link', { rel: 'apple-touch-icon', href: 'icons/icon-192.png' });
+    const vp = document.querySelector('meta[name=viewport]'); if (vp) vp.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+  }
+  head();
+  if (isWeb && 'serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });
+
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; refresh(); });
+  window.addEventListener('appinstalled', () => { deferred = null; refresh(); U && U.toast && U.toast('បានដំឡើងកម្មវិធីរួចរាល់ ✓', 'ok', 4000); });
+
+  async function install() {
+    if (deferred) { deferred.prompt(); const r = await deferred.userChoice.catch(() => null); deferred = null; refresh(); if (r && r.outcome === 'accepted') return; return; }
+    help();
+  }
+  function help() {
+    const h = U.h;
+    let steps;
+    if (!isWeb) steps = [h('li', null, 'បើកគេហទំព័រ ', h('b', null, SITE), ' ក្នុង Chrome / Edge / Safari'), h('li', null, 'បន្ទាប់មកចុច «📲 ដំឡើង» ម្ដងទៀត')];
+    else if (isIOS) steps = [h('li', null, 'បើកក្នុង ', h('b', null, 'Safari')), h('li', null, 'ចុចប៊ូតុង ', h('b', null, 'Share ⬆'), ' ខាងក្រោម (ឬខាងលើលើ iPad)'), h('li', null, 'ជ្រើស ', h('b', null, 'Add to Home Screen'), ' (បន្ថែមទៅអេក្រង់ដើម)'), h('li', null, 'ចុច ', h('b', null, 'Add'))];
+    else if (/android/i.test(navigator.userAgent)) steps = [h('li', null, 'ចុច ', h('b', null, '⋮'), ' នៅជ្រុងខាងលើស្ដាំនៃ Chrome'), h('li', null, 'ជ្រើស ', h('b', null, 'Install app'), ' ឬ ', h('b', null, 'Add to Home screen')), h('li', null, 'ចុច ', h('b', null, 'Install'))];
+    else steps = [h('li', null, 'ក្នុង Chrome ឬ Edge ចុចរូប ', h('b', null, '⊕ / 🖥'), ' នៅចុងរបារអាសយដ្ឋាន'), h('li', null, 'ឬចុច ', h('b', null, '⋮ → Cast, save and share → Install page as app'), ' (Edge៖ ', h('b', null, '… → Apps → Install this site as an app'), ')'), h('li', null, 'កម្មវិធីនឹងមានរូបនៅលើ Desktop និង Start menu')];
+    const body = h('div', null,
+      h('p', null, standalone() ? 'កម្មវិធីនេះបានដំឡើងរួចហើយ ✓' : 'ដំឡើងជាកម្មវិធី មានរូបតំណ (shortcut) នៅលើអេក្រង់ទូរស័ព្ទ ឬកុំព្យូទ័រ បើកបានលឿន និងប្រើបានពេលគ្មានអ៊ីនធឺណិត។'),
+      standalone() ? null : h('ol.ins-steps', null, steps),
+      h('p.small.muted', { style: { marginTop: '12px' } }, 'ទិន្នន័យនៅក្នុងកម្មវិធីដែលបានដំឡើង គឺដូចគ្នានឹងនៅក្នុង browser ដដែល (គេហទំព័រដដែល)។'));
+    U.modal({ title: '📲 ដំឡើងកម្មវិធី (Add shortcut)', body, buttons: [{ label: 'យល់ហើយ', cls: 'primary', value: 1 }] });
+  }
+  A.pwa = { install, help, standalone };
+
+  /* buttons: sidebar + topbar */
+  function refresh() {
+    const show = !standalone();
+    let sb = document.getElementById('sbInstall');
+    const foot = document.querySelector('.sidebar-foot');
+    if (foot && !sb) {
+      sb = U.h('button.install-btn', { id: 'sbInstall', onclick: install }, U.h('span', { style: { fontSize: '22px' } }, '📲'), U.h('span', null, 'ដំឡើងកម្មវិធី', U.h('small', null, 'Add shortcut ទូរស័ព្ទ / កុំព្យូទ័រ')));
+      foot.parentNode.insertBefore(sb, foot);
+    }
+    if (sb) sb.style.display = show ? '' : 'none';
+    let tb = document.getElementById('tbInstall');
+    const tr = document.querySelector('.topbar-right');
+    if (tr && !tb) { tb = U.h('button.tb-install', { id: 'tbInstall', onclick: install, title: 'ដំឡើងជាកម្មវិធី (Add shortcut)' }, '📲 ដំឡើង'); tr.insertBefore(tb, tr.firstChild); }
+    if (tb) tb.style.display = show && (deferred || isIOS || window.innerWidth > 860) ? '' : 'none';
+  }
+
+  /* sidebar backdrop on phones */
+  function backdrop() {
+    const sbar = document.getElementById('sidebar'); if (!sbar || document.querySelector('.sb-backdrop')) return;
+    const bd = document.createElement('div'); bd.className = 'sb-backdrop';
+    bd.onclick = () => sbar.classList.remove('open');
+    sbar.parentNode.insertBefore(bd, sbar.nextSibling);
+  }
+
+  /* ================= mobile editor: bottom sheets ================= */
+  const mobile = () => matchMedia('(max-width:860px)').matches;
+  const kick = () => setTimeout(() => window.dispatchEvent(new Event('resize')), 30);
+  function wireEditor(ed) {
+    if (ed.dataset.wired) return; ed.dataset.wired = '1';
+    ed.dataset.sheet = 'none';
+    const tabs = ed.querySelector('.ed-tabs'), right = ed.querySelector('.ed-right'), panel = ed.querySelector('.ed-panel');
+    if (panel && !panel.previousElementSibling?.classList?.contains('sheet-grip')) { /* grip inside panels */ }
+    if (tabs) {
+      tabs.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b || b.classList.contains('ed-props-tab') || !mobile()) return;
+        const wasOn = ed.dataset.sheet === 'left' && ed.dataset.lastTab === b.dataset.k;
+        ed.dataset.sheet = wasOn ? 'none' : 'left'; ed.dataset.lastTab = b.dataset.k; kick();
+      }, true);
+      if (right) {
+        const pb = U.h('button.ed-props-tab', { title: 'កែលក្ខណៈធាតុដែលបានជ្រើស', onclick: () => { ed.dataset.sheet = ed.dataset.sheet === 'props' ? 'none' : 'props'; kick(); } }, U.h('i', null, '⚙'), 'កែធាតុ');
+        tabs.appendChild(pb);
+      }
+    }
+    // tapping an element on the canvas opens its properties on phones; tapping empty space closes the sheet
+    const stage = ed.querySelector('.ed-overlay');
+    if (stage && right) {
+      let t0 = 0, p0 = null;
+      stage.addEventListener('pointerdown', (e) => { t0 = Date.now(); p0 = [e.clientX, e.clientY]; }, true);
+      stage.addEventListener('pointerup', (e) => {
+        if (!mobile() || !p0 || Date.now() - t0 > 400 || Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 8) return;
+        setTimeout(() => {
+          const hasSel = !!ed.querySelector('.sel-box:not(.hover)');
+          const want = hasSel ? 'props' : 'none';
+          if (ed.dataset.sheet !== want && (want === 'props' || ed.dataset.sheet === 'props')) { ed.dataset.sheet = want; kick(); }
+        }, 60);
+      }, true);
+    }
+    [panel, right].forEach(el => { if (el && !el.querySelector(':scope > .sheet-grip')) { /* panels re-render; grip added by observer */ } });
+    if (mobile()) kick();
+  }
+  const mo = new MutationObserver(() => {
+    document.querySelectorAll('.ed').forEach(wireEditor);
+    if (!document.getElementById('sbInstall') || !document.getElementById('tbInstall')) refresh();
+    backdrop();
+  });
+  function start() {
+    refresh(); backdrop();
+    mo.observe(document.body, { childList: true, subtree: true });
+    matchMedia('(max-width:860px)').addEventListener('change', () => { document.querySelectorAll('.ed').forEach(ed => { ed.dataset.sheet = 'none'; }); kick(); refresh(); });
+    window.addEventListener('resize', U.debounce ? U.debounce(refresh, 200) : refresh);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })(window.App);
@@ -38048,7 +38264,8 @@ A.FRAME_META=[{"id": "f01", "port": false, "corner": false, "ins": [0.0825, 0.17
 <h2>របៀបប្រើកម្មវិធី School Document &amp; Design Maker</h2>
 <p>កម្មវិធីនេះដំណើរការក្រៅបណ្ដាញ (Offline)។ ទិន្នន័យទាំងអស់រក្សាទុកក្នុងកុំព្យូទ័ររបស់អ្នក។ ប្រើ Google Chrome ឬ Microsoft Edge។</p>
 <h3>✨ មុខងារថ្មី</h3>
-<ul><li><b>គណនីសាលា</b> — សាលាថ្មីស្នើសុំគណនី ហើយគណនីមេអនុម័ត។ ក្នុង Google Sheet របស់គណនីមេ រក្សាតែលេខគណនី ឈ្មោះសាលា និងលេខទំនាក់ទំនង។ ទិន្នន័យសាលាទាំងអស់នៅក្នុង browser របស់សាលា។ គណនីមេ (ម្ចាស់ Google Sheet) អនុម័តដោយប្ដូរជួរ status ទៅ approved</li>
+<ul><li><b>📲 ដំឡើងកម្មវិធី</b> — ចុច «ដំឡើងកម្មវិធី» ក្នុងម៉ឺនុយ ដើម្បីដាក់ shortcut លើទូរស័ព្ទ ឬកុំព្យូទ័រ។ ប្លង់ក៏បត់បែនតាមទូរស័ព្ទ និងថេប្លេតដែរ។</li>
+<li><b>គណនីសាលា</b> — សាលាថ្មីស្នើសុំគណនី ហើយគណនីមេអនុម័ត។ ក្នុង Google Sheet របស់គណនីមេ រក្សាតែលេខគណនី ឈ្មោះសាលា និងលេខទំនាក់ទំនង។ ទិន្នន័យសាលាទាំងអស់នៅក្នុង browser របស់សាលា។ គណនីមេ (ម្ចាស់ Google Sheet) អនុម័តដោយប្ដូរជួរ status ទៅ approved</li>
 <li><b>រចនាក្របសៀវភៅ ១៨០ ម៉ូតថ្មី</b> — ចែកជា ៦ ផ្នែក៖ គ្រូ (សៀវភៅរដ្ឋបាល • សៀវភៅទូទៅ) សិស្ស (មត្តេយ្យ • បឋម • អនុ/វិទ្យាល័យ) និងគំរូបន្ថែម។ ម៉ូតនីមួយៗមានក្របមុខ និងក្រោយ។</li>
 <li><b>និទ្ទេស</b> — ក្នុងបញ្ជីសិស្ស ជួរ «និទ្ទេស» មានប៊ូតុង ▾ ជ្រើសជាខ្មែរ ឬអង់គ្លេស (A B C… Excellent…) ឬវាយដោយដៃ។</li>
 <li><b>ប័ណ្ណសរសើរ ៥០ ម៉ូតថ្មី</b> ពីស៊ុមរបស់លោកគ្រូ (ក្រុម «ស៊ុម…(ថ្មី)») — មានទាំងស៊ុមបញ្ឈរ និងស៊ុមជ្រុង។</li>
