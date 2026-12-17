@@ -6,7 +6,8 @@
 const SHEET = 0;            // សន្លឹកទីមួយ
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-function sheet_() { return SpreadsheetApp.getActiveSpreadsheet().getSheets()[SHEET]; }
+const SHEET_ID = '1OrwLznBgZEPI3c3Z3iHFVfo6KixApnvRVH7T5FUGBTc';
+function sheet_() { return SpreadsheetApp.openById(SHEET_ID).getSheets()[SHEET]; }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function newCode_() { let s = 'SDM-'; for (let i = 0; i < 8; i++) s += ALPH[Math.floor(Math.random() * ALPH.length)]; return s; }
 function findRow_(sh, code) {
@@ -46,16 +47,10 @@ function doPost(e) {
   } finally { lock.releaseLock(); }
 }
 
-/* ដាក់កាលបរិច្ឆេទពេលគណនីមេប្ដូរស្ថានភាព */
-function onEdit(e) {
-  const r = e.range; if (r.getSheet().getIndex() !== SHEET + 1 || r.getColumn() !== 4 || r.getRow() < 2) return;
-  r.getSheet().getRange(r.getRow(), 6).setValue(new Date());
-}
-
 /* រត់ម្ដង៖ ធ្វើក្បាលតារាង និងបញ្ជីជ្រើស pending / approved / blocked */
 function setup() {
   const sh = sheet_();
-  sh.getRange(1, 1, 1, 6).setValues([['លេខគណនី', 'ឈ្មោះសាលា', 'ទូរស័ព្ទ/Telegram', 'status', 'ថ្ងៃស្នើ', 'ថ្ងៃកែស្ថានភាព']]).setFontWeight('bold').setBackground('#ede9fe');
+  sh.getRange(1, 1, 1, 6).setValues([['លេខគណនី', 'ឈ្មោះសាលា', 'ទូរស័ព្ទ/Telegram', 'status', 'ថ្ងៃស្នើ', 'កំណត់ចំណាំ']]).setFontWeight('bold').setBackground('#ede9fe');
   sh.setFrozenRows(1);
   const rule = SpreadsheetApp.newDataValidation().requireValueInList(['pending', 'approved', 'blocked'], true).build();
   sh.getRange(2, 4, 1000, 1).setDataValidation(rule);
