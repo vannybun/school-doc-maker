@@ -38084,21 +38084,22 @@ input,select,textarea{font-size:16px}
     if (mode() === 'google' && !haveTok()) { await connect(); return; }
     dialog();
   }
-  function dialog() {
-    const m = meta(), cur = mode() || 'browser';
+  function dialog(first) {
+    const m = meta(), cur = first ? '' : (mode() || 'browser');
     const opt = (k, ic, title, desc, dis) => h('div.st-opt' + (cur === k ? '.on' : '') + (dis ? '.dis' : ''), { 'data-k': k }, h('span.ic', null, ic), h('div', null, h('b', null, title), h('p', null, desc)));
     const o1 = opt('browser', '💻', 'រក្សាទុកតែក្នុង browser នេះ', 'ទិន្នន័យនៅតែក្នុងកុំព្យូទ័រ/ទូរស័ព្ទនេះ។ គ្មានការផ្ញើទៅ internet។ បើលុប browser ឬប្ដូរឧបករណ៍ ត្រូវប្រើ «បម្រុងទុក (.json)» ក្នុងទំព័រព័ត៌មានសាលា។');
     const o2 = opt('google', '☁', 'រក្សាទុកស្វ័យប្រវត្តិក្នុង Google Drive (Gmail) របស់សាលា', 'រាល់ការកែប្រែ រក្សាទុកទៅ Drive របស់អ្នកដោយស្វ័យប្រវត្តិ ក្នុងឯកសារ «' + FILE_NAME + '»។ ប្រើបានច្រើនឧបករណ៍ (ចូល Gmail ដដែល)។ កម្មវិធីមើលឃើញតែឯកសារនេះប៉ុណ្ណោះ។' + (READY ? '' : location.protocol === 'file:' ? ' (ប្រើបានតែពីគេហទំព័រ vannybun.github.io/school-doc-maker)' : ' (មិនទាន់រៀបចំរួច)'), !READY);
     const info = h('div.small.muted', { style: { margin: '6px 2px 0', lineHeight: '1.8' } },
       mode() === 'google' ? ['គណនី៖ ', h('b', null, m.email || '—'), ' • រក្សាទុកចុងក្រោយ៖ ', h('b', null, hhmm(m.lastSaved)), haveTok() ? '' : ' • ត្រូវចុច «ភ្ជាប់» ម្ដងក្នុងមួយវគ្គ (session)'] : '');
-    const body = h('div', null, o1, o2, info);
-    const buttons = [{ label: 'បិទ', cls: 'ghost', value: null }];
+    const intro = first ? h('div', { style: { marginBottom: '12px', lineHeight: '1.8' } }, h('b', null, '🎉 គណនីសាលារបស់អ្នកត្រូវបានអនុម័ត!'), h('br'), 'សូមជ្រើសកន្លែងរក្សាទុកទិន្នន័យ (អាចប្ដូរពេលក្រោយបាន តាមប៊ូតុង 💻/☁ នៅខាងលើស្ដាំ)។') : null;
+    const body = h('div', null, intro, o1, o2, info);
+    const buttons = first ? [{ label: 'កំណត់ពេលក្រោយ (រក្សាក្នុង browser)', cls: 'ghost', onClick: () => { setMode('browser'); setMeta({ later: true }); paint(); U.toast('ទិន្នន័យរក្សាទុកក្នុង browser នេះ។ ប្ដូរបានពេលក្រោយតាមប៊ូតុង 💻 ខាងលើ', 'ok', 5000); } }] : [{ label: 'បិទ', cls: 'ghost', value: null }];
     if (mode() === 'google') {
       buttons.unshift({ label: '⬇ ទាញពី Drive', cls: 'ghost', onClick: async () => { try { await getToken(true); const f = await findFile(); if (!f) { U.toast('មិនទាន់មានឯកសារនៅ Drive', 'err'); return; } if (!(await U.confirm('ជំនួសទិន្នន័យក្នុង browser នេះ ដោយទិន្នន័យពី Google Drive?', 'ទាញយក', true))) return; const d = await download(f); await applySnapshot(d); setMeta({ remoteSavedAt: f.appProperties && f.appProperties.savedAt, dirty: false, lastSaved: Date.now() }); location.reload(); } catch (e) { U.toast('មិនបាន៖ ' + e.message, 'err'); } } });
       buttons.push({ label: '☁ រក្សាទុកឥឡូវ', cls: 'primary', onClick: async () => { try { await getToken(true); setMeta({ dirty: true }); await sync(); U.toast(status === 'ok' ? 'បានរក្សាទុកទៅ Google Drive ✓' : 'រក្សាទុកមិនបាន', status === 'ok' ? 'ok' : 'err'); } catch (e) { U.toast('មិនបាន៖ ' + e.message, 'err'); } } });
     }
-    U.modal({ title: '🗄 កន្លែងរក្សាទុកទិន្នន័យ', body, buttons });
-    o1.onclick = async () => { if (mode() === 'google' && !(await U.confirm('ឈប់រក្សាទុកទៅ Google Drive? ទិន្នន័យនៅក្នុង browser នេះនៅដដែល ហើយឯកសារនៅ Drive ក៏មិនត្រូវលុបដែរ។', 'ឈប់', false))) return; useBrowser(); document.querySelectorAll('.modal-wrap').forEach(x => x.remove()); U.toast('ទិន្នន័យរក្សាទុកតែក្នុង browser នេះ', 'ok'); };
+    U.modal({ title: '🗄 កន្លែងរក្សាទុកទិន្នន័យ', body, buttons, onClose: () => { if (!mode()) { setMode('browser'); setMeta({ later: true }); paint(); } } });
+    o1.onclick = async () => { if (first) { setMode('browser'); setMeta({ later: false }); document.querySelectorAll('.modal-wrap').forEach(x => x.remove()); paint(); U.toast('ទិន្នន័យរក្សាទុកតែក្នុង browser នេះ', 'ok'); return; } if (mode() === 'google' && !(await U.confirm('ឈប់រក្សាទុកទៅ Google Drive? ទិន្នន័យនៅក្នុង browser នេះនៅដដែល ហើយឯកសារនៅ Drive ក៏មិនត្រូវលុបដែរ។', 'ឈប់', false))) return; useBrowser(); document.querySelectorAll('.modal-wrap').forEach(x => x.remove()); U.toast('ទិន្នន័យរក្សាទុកតែក្នុង browser នេះ', 'ok'); };
     o2.onclick = async () => { if (!READY) { connect(); return; } document.querySelectorAll('.modal-wrap').forEach(x => x.remove()); await connect(); };
   }
   A.storage = { dialog, connect, sync, mode };
@@ -38115,8 +38116,8 @@ input,select,textarea{font-size:16px}
     else if (mode() === 'google') { status = 'login'; paint(); }
     // first run: let the school choose once (after the account gate is passed)
     if (!mode()) {
-      const ask = () => { if (document.getElementById('sdmGate') || document.querySelector('.modal-wrap')) { setTimeout(ask, 2500); return; } setMode('browser'); if (READY) dialog(); else paint(); };
-      setTimeout(ask, 2500);
+      const ask = () => { if (mode()) return; if (document.getElementById('sdmGate') || document.querySelector('.modal-wrap')) { setTimeout(ask, 1200); return; } dialog(true); };
+      setTimeout(ask, 1500);
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
