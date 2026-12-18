@@ -32941,6 +32941,109 @@ window.App = window.App || {};
     });
   });
 
+  /* ===================== 19 more certificate designs (c43–c61) → total 111 ===================== */
+  const K2 = (w, h) => Math.min(w, h);
+  const poly = (pts, fill, extra) => `<polygon points="${pts.map(p => f(p[0]) + ',' + f(p[1])).join(' ')}" fill="${fill}"${extra ? ' ' + extra : ''}/>`;
+  const diamond = (cx, cy, r, fill) => poly([[cx, cy - r], [cx + r, cy], [cx, cy + r], [cx - r, cy]], fill);
+  BG.diamondBorder = (w, h, P) => {
+    const m = K2(w, h) * .035, b = m * 2.6;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".5"');
+    s += rect(m, m, w - 2 * m, h - 2 * m, P.l, P.p, m * .3);
+    s += rect(b, b, w - 2 * b, h - 2 * b, P.bg, P.a, 2);
+    const step = K2(w, h) * .05, r = m * .42;
+    for (let x = m * 2.4; x < w - m * 2; x += step) { s += diamond(x, m * 1.8, r, P.a) + diamond(x, h - m * 1.8, r, P.a); }
+    for (let y = m * 2.4; y < h - m * 2; y += step) { s += diamond(m * 1.8, y, r, P.a) + diamond(w - m * 1.8, y, r, P.a); }
+    [[m * 1.8, m * 1.8], [w - m * 1.8, m * 1.8], [m * 1.8, h - m * 1.8], [w - m * 1.8, h - m * 1.8]].forEach(([x, y]) => { s += diamond(x, y, r * 1.7, P.p) + diamond(x, y, r * .8, P.a); });
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  BG.arch = (w, h, P) => {
+    const m = K2(w, h) * .04, ah = h * .12;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".4"');
+    s += `<path d="M0 0 H${w} V${f(ah * .55)} Q ${f(w / 2)} ${f(ah * 1.5)} 0 ${f(ah * .55)} Z" fill="url(#g)"/>`;
+    s += `<path d="M0 ${f(ah * .55)} Q ${f(w / 2)} ${f(ah * 1.5)} ${w} ${f(ah * .55)}" fill="none" stroke="${P.a}" stroke-width="4"/>`;
+    s += `<path d="M0 ${h} H${w} V${f(h - ah * .35)} Q ${f(w / 2)} ${f(h - ah * .95)} 0 ${f(h - ah * .35)} Z" fill="url(#g)"/>`;
+    s += rect(m * .6, m * .6, w - 1.2 * m, h - 1.2 * m, 'none', P.a, 1.2, 4);
+    return R.svg(w, h, s, R.lin('g', P.p, P.s, 0, 1) + R.paperDefs());
+  };
+  BG.cornerTri = (w, h, P) => {
+    const k = K2(w, h) * .26, k2 = k * .62, m = K2(w, h) * .03;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".4"');
+    s += poly([[0, 0], [k, 0], [0, k]], P.p) + poly([[0, 0], [k2, 0], [0, k2]], P.a);
+    s += poly([[w, 0], [w - k, 0], [w, k]], P.s) + poly([[w, 0], [w - k2, 0], [w, k2]], P.a);
+    s += poly([[0, h], [k, h], [0, h - k]], P.s) + poly([[0, h], [k2, h], [0, h - k2]], P.a);
+    s += poly([[w, h], [w - k, h], [w, h - k]], P.p) + poly([[w, h], [w - k2, h], [w, h - k2]], P.a);
+    s += rect(m * 2.2, m * 2.2, w - 4.4 * m, h - 4.4 * m, 'none', P.p, 1.4);
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  BG.dotFrame = (w, h, P) => {
+    const m = K2(w, h) * .04;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".35"');
+    s += rect(m, m, w - 2 * m, h - 2 * m, 'none', P.p, 2.5, m * .8);
+    s += `<rect x="${f(m * 1.6)}" y="${f(m * 1.6)}" width="${f(w - 3.2 * m)}" height="${f(h - 3.2 * m)}" rx="${f(m * .5)}" fill="none" stroke="${P.s}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="0.1 ${f(m * .55)}"/>`;
+    [[m, m], [w - m, m], [m, h - m], [w - m, h - m]].forEach(([x, y]) => { s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(m * .7)}" fill="${P.p}"/><circle cx="${f(x)}" cy="${f(y)}" r="${f(m * .3)}" fill="${P.a}"/>`; });
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  BG.topBand = (w, h, P) => {
+    const m = K2(w, h) * .05, bh = h * .075;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".4"');
+    s += rect(0, 0, w, bh, P.p) + rect(0, bh, w, 5, P.a) + rect(0, h - bh, w, bh, P.p) + rect(0, h - bh - 5, w, 5, P.a);
+    for (let i = 0; i < 9; i++) { const x = w * (.1 + i * .1); s += poly([[x, bh * .22], [x + bh * .12, bh * .45], [x + bh * .4, bh * .5], [x + bh * .16, bh * .68], [x + bh * .24, bh * .92], [x, bh * .76], [x - bh * .24, bh * .92], [x - bh * .16, bh * .68], [x - bh * .4, bh * .5], [x - bh * .12, bh * .45]], P.a, 'opacity=".9"'); }
+    s += rect(m * .8, bh + m * .6, w - 1.6 * m, h - 2 * bh - 1.2 * m, 'none', P.s, 1.4);
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  BG.scallop = (w, h, P) => {
+    const m = K2(w, h) * .05, r = K2(w, h) * .022;
+    let s = rect(0, 0, w, h, P.p) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".25"');
+    for (let x = r; x < w + r; x += r * 1.9) { s += `<circle cx="${f(x)}" cy="${f(m * .5)}" r="${f(r)}" fill="${P.bg}"/><circle cx="${f(x)}" cy="${f(h - m * .5)}" r="${f(r)}" fill="${P.bg}"/>`; }
+    for (let y = r; y < h + r; y += r * 1.9) { s += `<circle cx="${f(m * .5)}" cy="${f(y)}" r="${f(r)}" fill="${P.bg}"/><circle cx="${f(w - m * .5)}" cy="${f(y)}" r="${f(r)}" fill="${P.bg}"/>`; }
+    s += rect(m * .9, m * .9, w - 1.8 * m, h - 1.8 * m, P.bg, null, 0, m * .3);
+    s += rect(m * 1.3, m * 1.3, w - 2.6 * m, h - 2.6 * m, 'none', P.a, 2.2, m * .2) + rect(m * 1.55, m * 1.55, w - 3.1 * m, h - 3.1 * m, 'none', P.s, .9, m * .15);
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  BG.goldLine = (w, h, P) => {
+    const m = K2(w, h) * .04, n = m * .9;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".5"');
+    const notch = (o, sw, col) => { const x0 = m + o, y0 = m + o, x1 = w - m - o, y1 = h - m - o; return `<path d="M${f(x0 + n)} ${f(y0)} H${f(x1 - n)} L${f(x1)} ${f(y0 + n)} V${f(y1 - n)} L${f(x1 - n)} ${f(y1)} H${f(x0 + n)} L${f(x0)} ${f(y1 - n)} V${f(y0 + n)} Z" fill="none" stroke="${col}" stroke-width="${sw}"/>`; };
+    s += notch(0, 5, P.p) + notch(m * .55, 1.6, P.a) + notch(m * 1.0, .8, P.a);
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  BG.sunrise = (w, h, P) => {
+    const m = K2(w, h) * .04, cx = w / 2, cy = h * 1.02;
+    let s = rect(0, 0, w, h, P.bg) + rect(0, 0, w, h, '#000', null, 0, 0, 'filter="url(#paper)" opacity=".4"');
+    for (let i = 0; i < 24; i++) { const a1 = Math.PI * (1 + i / 24), a2 = Math.PI * (1 + (i + .5) / 24), L = w * .9; s += poly([[cx, cy], [cx + L * Math.cos(a1), cy + L * Math.sin(a1)], [cx + L * Math.cos(a2), cy + L * Math.sin(a2)]], P.a, 'opacity=".13"'); }
+    s += `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(h * .17)}" fill="${P.a}" opacity=".35"/><circle cx="${f(cx)}" cy="${f(cy)}" r="${f(h * .11)}" fill="${P.a}" opacity=".5"/>`;
+    s += rect(m, m, w - 2 * m, h - 2 * m, 'none', P.p, 4) + rect(m * 1.5, m * 1.5, w - 3 * m, h - 3 * m, 'none', P.a, 1.4);
+    return R.svg(w, h, s, R.paperDefs());
+  };
+  const D2 = [
+    ['c43', 'ពេជ្រមាស ខៀវ', 'Elegant', 'diamondBorder', 'navyGold', 'official', .1, {}, {}],
+    ['c44', 'ពេជ្រមាស ក្រហម', 'Classic School', 'diamondBorder', 'maroonGold', 'centered', .1, {}, { medal: 'medal' }],
+    ['c45', 'ពេជ្រមាស បៃតង', 'Classic School', 'diamondBorder', 'greenGold', 'official', .1, {}, {}],
+    ['c46', 'ធ្នូខៀវ', 'Modern', 'arch', 'royalBlue', 'centered', .15, { title: 'Koulen', body: 'Kantumruy Pro' }, {}],
+    ['c47', 'ធ្នូស្វាយ', 'Modern', 'arch', 'purple', 'official', .15, { body: 'Kantumruy Pro' }, {}],
+    ['c48', 'ធ្នូទឹកក្រូច', 'Colorful Education', 'arch', 'orange', 'kids', .15, { title: 'Koulen' }, { medal: 'stars3' }],
+    ['c49', 'ត្រីកោណជ្រុង មេឃ', 'Modern', 'cornerTri', 'sky', 'centered', .09, { body: 'Kantumruy Pro' }, {}],
+    ['c50', 'ត្រីកោណជ្រុង ក្រហម-ខៀវ', 'Modern', 'cornerTri', 'khmerRed', 'official', .09, {}, {}],
+    ['c51', 'ចំណុចព័ទ្ធ ប្រផេះ', 'Minimalist', 'dotFrame', 'slate', 'official', .085, { body: 'Kantumruy Pro' }, {}],
+    ['c52', 'ចំណុចព័ទ្ធ ស្លឹកជី', 'Creative Kids', 'dotFrame', 'mint', 'kids', .085, { title: 'Koulen' }, { medal: 'flower' }],
+    ['c53', 'ផ្កាយកំពូល ខៀវ', 'Classic School', 'topBand', 'navyGold', 'official', .1, {}, { medal: 'stars3' }],
+    ['c54', 'ផ្កាយកំពូល ព្រៃឈើ', 'Classic School', 'topBand', 'forest', 'centered', .1, {}, {}],
+    ['c55', 'ផ្កាយកំពូល ក្រហម', 'Royal', 'topBand', 'maroonGold', 'centered', .1, {}, { medal: 'crown' }],
+    ['c56', 'គែមកូនកាត់ ផ្កាថ្ម', 'Floral', 'scallop', 'coral', 'centered', .1, { body: 'Kantumruy Pro' }, { medal: 'flower' }],
+    ['c57', 'គែមកូនកាត់ ផ្កាឈូក', 'Floral', 'scallop', 'rose', 'official', .1, { body: 'Kantumruy Pro' }, {}],
+    ['c58', 'គែមកូនកាត់ ស្លឹកជី', 'Creative Kids', 'scallop', 'mint', 'kids', .1, { title: 'Koulen' }, { medal: 'rocket' }],
+    ['c59', 'ខ្សែមាសកាត់ជ្រុង ខ្មៅ', 'Luxury Gold', 'goldLine', 'blackGold', 'centered', .1, {}, { titleStyle: { gradient: ['#b8860b', '#e8c766'] } }],
+    ['c60', 'ខ្សែមាសកាត់ជ្រុង បៃតង', 'Luxury Gold', 'goldLine', 'greenGold', 'official', .1, {}, {}],
+    ['c61', 'ថ្ងៃរះមាស', 'Luxury Gold', 'sunrise', 'navyGold', 'centered', .09, {}, { medal: 'medal' }],
+  ];
+  D2.forEach(([tid, name, group, bg, pal, layout, inset, fonts, opts]) => {
+    RD.register({
+      id: tid, kind: 'certificate', name, group, pal, inset, layout,
+      bg: (w, h, P) => BG[bg](w, h, P),
+      build: (w, h, P, C) => LAYOUTS[layout](w, h, P, C, fonts, innerBox(w, h, inset), opts),
+    });
+  });
+
   /* ===================== certificate content texts ===================== */
   const base = {
     kingdom1: 'ព្រះរាជាណាចក្រកម្ពុជា', kingdom2: 'ជាតិ សាសនា ព្រះមហាក្សត្រ',
